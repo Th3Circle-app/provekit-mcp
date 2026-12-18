@@ -20,10 +20,10 @@ def workspace(tmp_path):
 
 
 # ---- paths that MUST resolve (legitimate) ----
-@pytest.mark.parametrize("rel", ["ok.py", "sub/nested.py", "./ok.py"])
+@pytest.mark.parametrize("rel", ["ok.py", "sub/nested.py", "./ok.py", "."])
 def test_legit_paths_resolve(workspace, rel):
     resolved = guard.safe_resolve(rel, workspace["root"])
-    assert resolved.startswith(os.path.realpath(workspace["root"]))
+    assert resolved == os.path.realpath(os.path.join(workspace["root"], rel))
 
 
 # ---- paths that MUST be rejected (attacks) ----
@@ -97,7 +97,10 @@ def test_text_size_type():
 
 def test_file_size_limit(tmp_path):
     big = tmp_path / "big.bin"
-    big.write_bytes(b"x" * (guard.MAX_FILE_BYTES + 10))
+    big.write_bytes(b"x" * guard.MAX_FILE_BYTES)
+    assert guard.enforce_file_size(str(big)) == guard.MAX_FILE_BYTES
+    with open(big, "ab") as fh:
+        fh.write(b"x")
     with pytest.raises(guard.GuardRejection) as e:
         guard.enforce_file_size(str(big))
     assert e.value.code == "too-large"
@@ -106,6 +109,8 @@ def test_file_size_limit(tmp_path):
 # ---- binary detection ----
 def test_binary_detection():
     assert guard.looks_binary(b"\x00\x01\x02binary")
+    assert guard.looks_binary(b"print('hi')\n\x00" + b"a" * 50)
+    assert guard.looks_binary(bytes(range(1, 256)))
     assert guard.looks_binary(bytes(range(256)) * 4)
     assert not guard.looks_binary(b"const x = 1;\nprint('hello')\n")
     assert not guard.looks_binary(b"")

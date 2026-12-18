@@ -33,6 +33,9 @@ def clean(text, file="x.js"):
     ("AIza" + "SyA1234567890abcdefghijklmnopqrstuv", "google-api-key"),  # split so it's not a real-looking token on disk
     ("url='postgres://admin:hunter2@db:5432/prod'", "db-url-creds"),
     ("const password = 'super-secret-9'", "hardcoded-secret"),
+    ("API_KEY = 'AlphaBeta'", "hardcoded-secret"),
+    ("const secret = 'alpha1234'", "hardcoded-secret"),
+    ("const secret = 'alpha_beta-gamma'", "hardcoded-secret"),
 ])
 def test_secret_positive(text, rule):
     assert has(text, rule)
@@ -48,6 +51,8 @@ def test_secret_positive(text, rule):
     'password: "$2a$12$1XdLGt8wKPV4YOsrpCHZX.abcdefghijklmnopqrstuv"',   # bcrypt hash
     "const p = { password: 'stored-password-hash' };",
     "api_key: '00000000000000000000000000000000'",
+    "const secret = 'alpha-betagamma'",
+    "password = 'YOUR_PASSWORD_HERE'",
 ])
 def test_secret_negative(text):
     clean(text)
@@ -137,6 +142,9 @@ def test_pattern_on_long_line_still_caught():
 
 
 def test_overlong_line_is_reported_not_dropped():
+    line = "; eval(x)".rjust(MAX_LINE, "x")
+    assert ids(line) == ["eval"]
+    assert ids("x" + line) == ["line-too-long"]
     assert has("x" * (MAX_LINE + 1000) + " 'AKIAIOSFODNN7EXAMPLE'", "line-too-long")
 
 
